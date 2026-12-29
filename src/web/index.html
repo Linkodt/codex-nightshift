@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex NightShift — Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #18233f; --line: #263352;
+    --text: #e8ecf8; --muted: #93a0c0; --accent: #7aa2ff; --accent2: #67e8c7;
+    --warn: #f6c453; --bad: #ff7b7b; --good: #69e38d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #1b2b55 0%, var(--bg) 60%); color: var(--text);
+         font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 60px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .2px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 0; }
+  .right { text-align: right; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 15px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
+  .pill.good { border-color: #2c6b47; color: var(--good); }
+  .pill.bad { border-color: #7a3c3c; color: var(--bad); }
+  .pill.warn { border-color: #7a6234; color: var(--warn); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
+  .card { background: linear-gradient(180deg, rgba(24,35,63,.92), rgba(18,26,48,.92)); border: 1px solid var(--line);
+          border-radius: 14px; padding: 16px 18px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .card .big { font-size: 30px; font-weight: 650; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .card .note { color: var(--muted); font-size: 12px; }
+  .bar { height: 7px; border-radius: 99px; background: #22304e; margin: 9px 0 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; }
+  .bar.low > i { background: linear-gradient(90deg, #f6c453, #ff7b7b); }
+  section { margin-top: 22px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .decision { border-left: 4px solid var(--accent); }
+  .decision.norun { border-left-color: var(--warn); }
+  .decision h3 { margin: 0 0 6px; font-size: 20px; }
+  .decision ul { margin: 8px 0 0; padding-left: 20px; color: #c7d2ec; }
+  .decision li { margin: 3px 0; }
+  .kv { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .kv b { color: var(--text); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; background: #101830; }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .event { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--panel); }
+  .event .t { font-weight: 600; }
+  .event .m { color: var(--muted); font-size: 12px; margin-top: 3px; word-break: break-word; }
+  .event a { color: var(--accent); }
+  .stage { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; margin-right: 6px;
+           background: #22304e; border: 1px solid var(--line); text-transform: uppercase; letter-spacing: .05em; }
+  pre.report { white-space: pre-wrap; word-break: break-word; background: #0d1428; border: 1px solid var(--line); border-radius: 12px;
+               padding: 18px; margin: 0; max-height: 560px; overflow: auto; font-size: 12.5px; }
+  button { background: var(--accent); color: #0a1020; border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 650; cursor: pointer; font-size: 13px; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.danger { background: #e05555; color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  .bar-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+  footer { margin-top: 34px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .empty { color: var(--muted); padding: 12px 0; }
+  .hidden { display: none; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🌙 Codex <span>NightShift</span></h1>
+      <p class="sub">Turn expiring Codex quota into valuable code — while you sleep.</p>
+    </div>
+    <div class="right">
+      <div class="clock" id="clock">—</div>
+      <div><span class="pill" id="daemon-pill">daemon —</span> <span class="pill" id="refresh-pill">loading…</span></div>
+      <div class="bar-actions">
+        <button class="ghost" id="refresh-btn">Refresh</button>
+        <button class="danger" id="stop-btn">Emergency stop</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid" id="quota-cards"></div>
+
+  <section id="decision-section">
+    <h2>Tonight's plan</h2>
+    <div class="card decision" id="decision-card"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section>
+    <h2>Quota windows</h2>
+    <div id="quota-windows" class="card"><div class="empty">—</div></div>
+  </section>
+
+  <section>
+    <h2>Reset timeline</h2>
+    <div id="events"></div>
+    <div class="mono" id="feed-origin" style="color:var(--muted);margin-top:4px"></div>
+  </section>
+
+  <section>
+    <h2>Tasks</h2>
+    <div id="tasks"></div>
+  </section>
+
+  <section>
+    <h2>Latest morning report</h2>
+    <pre class="report" id="report">—</pre>
+  </section>
+
+  <footer>
+    <div id="attribution"></div>
+    <div>NightShift never pushes, merges, creates pull requests or spends paid credits automatically. Review each branch yourself.</div>
+    <div>All data stays on this machine · dashboard bound to <span class="mono" id="bind"></span></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (n, d = 1) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
+const fmtTime = (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? s : d.toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"}); };
+const fmtFull = (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? s : d.toLocaleString(); };
+const duration = (a, b) => { if (!a || !b) return "—"; const m = Math.round((new Date(b) - new Date(a)) / 60000); return m + " min"; };
+
+function quotaCard(label, big, note, pct, low) {
+  return `<div class="card">
+    <div class="label">${esc(label)}</div>
+    <div class="big">${big}</div>
+    ${pct === null || pct === undefined ? "" : `<div class="bar ${low ? "low" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`}
+    <div class="note">${note}</div>
+  </div>`;
+}
+
+function renderState(s) {
+  const q = s.quota;
+  const d = s.decision || {};
+  const now = s.now;
+
+  $("clock").textContent = fmtFull(now);
+  const dp = $("daemon-pill");
+  dp.textContent = s.daemon && s.daemon.alive ? `daemon ● pid ${s.daemon.pid}` : "daemon ○ stopped";
+  dp.className = "pill " + (s.daemon && s.daemon.alive ? "good" : "");
+
+  const weekly = q && q.windows ? q.windows.filter(w => w.kind === "weekly")[0] : null;
+  const short = q && q.windows ? q.windows.filter(w => w.kind === "short")[0] : null;
+  const wr = weekly ? (weekly.used_percent === undefined ? null : 100 - weekly.used_percent) : null;
+  const sr = short ? (100 - short.used_percent) : null;
+  $("quota-cards").innerHTML = [
+    quotaCard("Weekly quota left", wr === null ? "—" : num(wr) + "%", weekly ? "resets " + fmtTime(weekly.resets_at) : "window not reported", wr, wr !== null && wr < 25),
+    quotaCard("Weekly resets in", weekly && weekly.resets_at ? duration(now, weekly.resets_at) : "—", weekly && weekly.resets_at ? fmtFull(weekly.resets_at) : "—", null),
+    quotaCard("5h window left", sr === null ? "—" : num(sr) + "%", short ? "resets " + fmtTime(short.resets_at) : "window not reported", sr, sr !== null && sr < 20),
+    quotaCard("Plan / source", esc(q && q.plan_type ? q.plan_type : "—"), q ? esc(q.source) + " · captured " + fmtTime(q.captured_at) : "quota unavailable", null),
+  ].join("");
+
+  const cls = d.should_run ? "" : "norun";
+  const head = d.should_run ? "✅ Run tonight" : "⏸ Do not run";
+  const explanation = (d.explanation || []).map(x => `<li>${esc(x)}</li>`).join("");
+  const stops = (d.stop_conditions || []).map(c => `<li><span class="mono">${esc(c.kind)}</span> ${c.at ? "· " + esc(fmtTime(c.at)) : ""} — ${esc(c.description)}</li>`).join("");
+  $("decision-card").className = "card decision " + cls;
+  $("decision-card").innerHTML = `
+    <h3>${head} <span class="pill">${esc(d.reason_code || "—")}</span></h3>
+    <div class="kv">
+      <span>Scenario: <b>${esc(d.scenario || "—")}</b></span>
+      <span>Planned start: <b>${esc(fmtTime(d.planned_start))}</b></span>
+      <span>Planned stop: <b>${esc(fmtTime(d.planned_end))}</b></span>
+      <span>Weekly reserve: <b>${esc(d.weekly_reserve_percent)}%</b></span>
+      <span>Next reset: <b>${esc(fmtTime(d.next_reset))}</b></span>
+    </div>
+    <ul>${explanation || "<li>No explanation returned.</li>"}</ul>
+    ${stops ? `<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--muted)">Planned stop conditions</summary><ul>${stops}</ul></details>` : ""}
+    ${s.quota_error ? `<p style="color:var(--warn)">Quota error: ${esc(s.quota_error)}</p>` : ""}
+    ${(s.feed_warnings && s.feed_warnings.length) ? `<p style="color:var(--warn)">Reset feed: ${esc(s.feed_warnings.join(" · "))}</p>` : ""}
+  `;
+
+  if (q && q.windows && q.windows.length) {
+    $("quota-windows").innerHTML = `<table><thead><tr><th>limit</th><th>window</th><th>used</th><th>remaining</th><th>resets</th><th>minutes</th></tr></thead><tbody>` +
+      q.windows.map(w => `<tr><td class="mono">${esc(w.limit_id)}</td><td>${esc(w.label || w.kind)}</td><td>${num(w.used_percent)}%</td><td>${num(100 - w.used_percent)}%</td><td>${esc(fmtFull(w.resets_at))}</td><td>${esc(w.window_minutes ?? "—")}</td></tr>`).join("") +
+      `</tbody></table>`;
+  } else {
+    $("quota-windows").innerHTML = `<div class="empty">No quota window data.</div>`;
+  }
+
+  const events = (s.events || []).slice().sort((a, b) => String(a.expected_start || a.earliest || a.actual_at || "").localeCompare(String(b.expected_start || b.earliest || b.actual_at || "")));
+  $("events").innerHTML = events.length ? events.map(e => `
+    <div class="event">
+      <div class="t"><span class="stage">${esc(e.stage)}</span>${esc(e.title || e.id)} ${e.official ? '<span class="pill good">official</span>' : '<span class="pill">third-party</span>'}</div>
+      <div class="m">type ${esc(e.reset_type)} · confidence ${esc(e.confidence)} · expected ${esc(fmtTime(e.expected_start))} · earliest ${esc(fmtTime(e.earliest))} · latest ${esc(fmtTime(e.latest))} · actual ${esc(fmtTime(e.actual_at))} · expires ${esc(fmtTime(e.expires_at))}</div>
+      <div class="m">${(e.sources || []).map(src => src.url ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.provider || src.author || "source")}</a>` : esc(src.provider || "source")).join(" · ")}</div>
+    </div>`).join("") : `<div class="empty">No reset events.</div>`;
+  $("feed-origin").textContent = "feed: " + (s.feed_origin || "—") + (s.generated_at ? " · generated " + fmtTime(s.generated_at) : "");
+
+  const tasks = s.tasks || [];
+  $("tasks").innerHTML = tasks.length ? `<table><thead><tr><th>id</th><th>priority</th><th>title</th><th>status</th><th>attempts</th><th>branch</th><th>updated</th></tr></thead><tbody>` +
+    tasks.map(t => `<tr><td class="mono">${esc(t.id)}</td><td>${esc(t.priority)}</td><td>${esc(t.title)}${t.repo ? `<div class="mono" style="color:var(--muted)">${esc(t.repo)}</div>` : ""}</td><td>${esc(t.status)}</td><td>${esc(t.attempts)}</td><td class="mono">${esc(t.branch || "—")}</td><td>${esc(fmtTime(t.updated_at))}</td></tr>`).join("") +
+    `</tbody></table>` : `<div class="empty">No tasks. Add one with <span class="mono">nightshift add "…"</span> or write TODO.md.</div>`;
+  $("attribution").textContent = s.attribution || "";
+  $("bind").textContent = (s.config && s.config.bind) ? (s.config.bind.host + ":" + s.config.bind.port) : "";
+}
+
+async function refresh() {
+  $("refresh-pill").textContent = "refreshing…";
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    renderState(await r.json());
+    $("refresh-pill").textContent = "updated " + new Date().toLocaleTimeString();
+    $("refresh-pill").className = "pill good";
+    const rr = await fetch("/api/report", {cache: "no-store"});
+    if (rr.ok) $("report").textContent = (await rr.text()) || "(no report yet)";
+  } catch (e) {
+    $("refresh-pill").textContent = "error: " + e.message;
+    $("refresh-pill").className = "pill bad";
+  }
+}
+
+$("refresh-btn").addEventListener("click", refresh);
+$("stop-btn").addEventListener("click", async () => {
+  if (!confirm("Request an emergency stop? A running session will stop at its next guard check; unfinished tasks stay queued.")) return;
+  try {
+    const r = await fetch("/api/stop", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({reason: "dashboard emergency stop"})});
+    const j = await r.json();
+    alert(j.ok ? "Stop request written." : ("Stop failed: " + (j.error || "unknown")));
+    refresh();
+  } catch (e) { alert("Stop failed: " + e.message); }
+});
+
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

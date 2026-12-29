@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="Codex NightShift: turn expiring Codex quota into useful code while you sleep">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#1b2b55"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8ecf8"/>
+      <stop offset="1" stop-color="#7aa2ff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7aa2ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#7aa2ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="320" rx="28" fill="url(#sky)"/>
+  <circle cx="1040" cy="90" r="160" fill="url(#glow)"/>
+  <g fill="#93a0c0">
+    <circle cx="140" cy="60" r="2"/><circle cx="320" cy="120" r="1.5"/><circle cx="540" cy="48" r="2"/>
+    <circle cx="710" cy="150" r="1.5"/><circle cx="880" cy="60" r="2"/><circle cx="1160" cy="200" r="1.5"/>
+    <circle cx="420" cy="250" r="1.5"/><circle cx="60" cy="210" r="1.5"/>
+  </g>
+  <g transform="translate(1000 100)">
+    <circle r="56" fill="#f6c453" opacity=".18"/>
+    <path d="M10 -52a52 52 0 1 0 44 80 44 44 0 0 1-44-80z" fill="url(#moon)"/>
+  </g>
+  <text x="64" y="138" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="21" fill="#7aa2ff" letter-spacing="4">CODEX NIGHTSHIFT</text>
+  <text x="64" y="204" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="44" font-weight="700" fill="#e8ecf8">Turn expiring quota into code.</text>
+  <text x="64" y="250" font-family="-apple-system, 'Segoe UI', 'PingFang SC', sans-serif" font-size="24" fill="#93a0c0">Decide tonight. Work in isolation. Stop before the reset.</text>
+  <text x="64" y="296" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="15" fill="#67e8c7">23:00 → 04:30   ·   reserve 5%   ·   worktree isolated   ·   morning report</text>
+</svg>

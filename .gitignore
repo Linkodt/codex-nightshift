@@ -1,0 +1,10 @@
+/target
+**/*.rs.bk
+.DS_Store
+/nightshift.toml
+/.nightshift/
+*.sqlite-shm
+*.sqlite-wal
+.idea/
+.vscode/
+*.log

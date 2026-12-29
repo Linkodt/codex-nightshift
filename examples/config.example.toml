@@ -1,0 +1,99 @@
+# Codex NightShift configuration
+# Docs: https://github.com/Linkodt/codex-nightshift/blob/main/docs/configuration.md
+# Times use the IANA timezone below ("system" follows the OS).
+
+version = 1
+timezone = "system"
+
+[night]
+start = "23:00"
+end = "07:30"
+
+[scheduler]
+safety_buffer_minutes = 30
+max_session_minutes = 480
+short_window_reserve_percent = 5.0
+minimum_pending_tasks = 1
+recent_reset_window_hours = 12.0
+
+[scheduler.policies.normal_weekly_reset]
+enabled = true
+weekly_reserve_percent = 5.0
+
+[scheduler.policies.confirmed_reset]
+enabled = true
+weekly_reserve_percent = 10.0
+
+[scheduler.policies.vague_official_reset]
+enabled = false
+weekly_reserve_percent = 30.0
+
+[scheduler.policies.third_party_forecast]
+enabled = false
+weekly_reserve_percent = 100.0
+
+[scheduler.policies.normal_day]
+enabled = false
+weekly_reserve_percent = 100.0
+
+[scheduler.policies.short_window_only]
+enabled = false
+weekly_reserve_percent = 100.0
+
+[scheduler.policies.already_reset]
+enabled = false
+weekly_reserve_percent = 100.0
+
+[quota]
+# auto | app_server | session_files | sleepytoken | file
+source = "auto"
+max_age_minutes = 15
+poll_seconds = 60
+codex_bin = "codex"
+sleepytoken_bin = "sleepytoken"
+app_server_timeout_seconds = 25
+session_scan_files = 5
+session_max_age_days = 14
+
+[resets]
+enabled = true
+# Public data from GPT Resets (CC BY 4.0) — attribution is shown by the CLI/dashboard.
+gptresets_url = "https://gpt-resets.com/api/v1/status"
+poll_minutes = 15
+near_term_poll_minutes = 5
+near_term_horizon_minutes = 120
+max_age_minutes = 60
+request_timeout_seconds = 20
+
+[executors]
+default = "codex"
+
+[executors.codex]
+bin = "codex"
+extra_args = []
+sandbox = "workspace-write"
+network_access = false
+json_events = true
+
+[executors.sleepytoken]
+bin = "sleepytoken"
+extra_args = []
+
+[tasks]
+file = "TODO.md"
+auto_import = true
+default_max_minutes = 60
+
+[worktree]
+enabled = true
+auto_commit = true
+
+[report]
+keep = 60
+
+[daemon]
+heartbeat_seconds = 300
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8787
