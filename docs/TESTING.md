@@ -91,7 +91,7 @@ cargo run -- dashboard --port 8787
 `doctor` performs a live check of the reset feed and the real Codex/SleepyToken installations; it
 is not a fixture test.
 
-## Known untested surfaces in v0.1.0
+## Known untested surfaces
 
 - No live Codex CLI / real account end-to-end run is included in CI (no credentials); the Codex
   executor is covered by parser tests and the fake-agent e2e.

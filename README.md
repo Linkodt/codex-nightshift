@@ -7,7 +7,7 @@
 
   <p>
     <a href="https://github.com/Linkodt/codex-nightshift/actions/workflows/ci.yml"><img src="https://github.com/Linkodt/codex-nightshift/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.0"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
+    <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.1"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7aa2ff.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Rust-2021-f6c453.svg" alt="Rust 2021">
     <a href="#testing"><img src="https://img.shields.io/badge/tests-68%20passing-63e6c5.svg" alt="68 tests passing"></a>
@@ -38,7 +38,7 @@ what happened.
 > **The point is not “burn tokens all night”.** It is knowing **when** an agent should work,
 > **how much** of the quota it may spend, and **when it must stop**.
 
-> **Status · v0.1.0 — early, local-first, CLI + local dashboard.** Tested with simulated quota and
+> **Status · v0.1.1 — early, local-first, CLI + local dashboard.** Tested with simulated quota and
 > reset events and a fake agent — see [Testing](#testing). Read the
 > [safety model](docs/PRIVACY_SECURITY.md) before pointing it at a real repository.
 
@@ -140,9 +140,9 @@ SleepyToken is optional.
 
 **Release binaries** — macOS arm64, macOS Intel and Linux x86_64:
 
-[macOS arm64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-aarch64-apple-darwin.tar.gz) ·
-[macOS Intel](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-x86_64-apple-darwin.tar.gz) ·
-[Linux x86_64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-x86_64-unknown-linux-gnu.tar.gz)
+[macOS arm64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-aarch64-apple-darwin.tar.gz) ·
+[macOS Intel](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-x86_64-apple-darwin.tar.gz) ·
+[Linux x86_64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-x86_64-unknown-linux-gnu.tar.gz)
 
 **From source:**
 
@@ -314,7 +314,7 @@ locking, merge and worktree safety). See also `tests/scenarios.rs`.
 
 ## Roadmap
 
-| Shipped in v0.1.0 | Next |
+| Shipped | Next |
 |---|---|
 | Scheduler and quota guard | Task-candidate auto-discovery (Codex history, notes, GitHub Issues, `TODO` / `FIXME`, Obsidian, Apple Reminders) with explicit opt-in |
 | Quota sources and reset tracking | More executors: Claude Code, Gemini CLI, OpenCode |

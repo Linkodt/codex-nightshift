@@ -1,6 +1,6 @@
 [package]
 name = "codex-nightshift"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.80"
 description = "Let expiring Codex quota become useful code while you sleep — smart nightly scheduling, quota protection, and morning reports."

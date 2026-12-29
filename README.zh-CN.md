@@ -7,7 +7,7 @@
 
   <p>
     <a href="https://github.com/Linkodt/codex-nightshift/actions/workflows/ci.yml"><img src="https://github.com/Linkodt/codex-nightshift/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.0"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
+    <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.1"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7aa2ff.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Rust-2021-f6c453.svg" alt="Rust 2021">
     <a href="#测试"><img src="https://img.shields.io/badge/tests-68%20passing-63e6c5.svg" alt="68 tests passing"></a>
@@ -36,7 +36,7 @@ OpenAI 还会送出一次全量重置。与此同时，TODO 列表越来越长�
 > **重点不是“整夜疯狂烧 token”。** 而是知道 AI **什么时候**应该工作、**可以花多少**额度、
 > **什么时候必须停下来**。
 
-> **状态 · v0.1.0 — 早期版本，本地优先，CLI + 本地 Dashboard。** 已用模拟的额度/重置事件和
+> **状态 · v0.1.1 — 早期版本，本地优先，CLI + 本地 Dashboard。** 已用模拟的额度/重置事件和
 > 假 agent 测试，见[测试](#测试)。在指向真实仓库之前，请先读[安全边界](#安全边界)。
 
 ## 功能速览
@@ -132,9 +132,9 @@ guard 全程看守。即使计划是跳过，也会写出早间报告。模块�
 
 **预编译二进制** —— macOS arm64、macOS Intel、Linux x86_64：
 
-[macOS arm64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-aarch64-apple-darwin.tar.gz) ·
-[macOS Intel](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-x86_64-apple-darwin.tar.gz) ·
-[Linux x86_64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.0/nightshift-x86_64-unknown-linux-gnu.tar.gz)
+[macOS arm64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-aarch64-apple-darwin.tar.gz) ·
+[macOS Intel](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-x86_64-apple-darwin.tar.gz) ·
+[Linux x86_64](https://github.com/Linkodt/codex-nightshift/releases/download/v0.1.1/nightshift-x86_64-unknown-linux-gnu.tar.gz)
 
 **从源码安装：**
 
@@ -300,7 +300,7 @@ cargo fmt --check
 
 ## 路线图
 
-| v0.1.0 已交付 | 后续 |
+| 已交付 | 后续 |
 |---|---|
 | 调度器与额度守卫 | 任务候选自动发现（Codex 历史、笔记、GitHub Issues、`TODO` / `FIXME`、Obsidian、Apple Reminders），需明确开启 |
 | 额度来源与重置追踪 | 更多执行器：Claude Code、Gemini CLI、OpenCode |
