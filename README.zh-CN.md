@@ -10,7 +10,7 @@
     <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.0"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7aa2ff.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Rust-2021-f6c453.svg" alt="Rust 2021">
-    <a href="#测试"><img src="https://img.shields.io/badge/tests-54%20passing-63e6c5.svg" alt="54 tests passing"></a>
+    <a href="#测试"><img src="https://img.shields.io/badge/tests-68%20passing-63e6c5.svg" alt="68 tests passing"></a>
   </p>
 
   <p>
@@ -173,8 +173,18 @@ nightshift --now 2026-12-29T23:30:00+08:00 \
   --resets-file examples/reset-events.sample.json plan
 ```
 
-这个 fixture 是一个普通的每周重置之夜：NightShift 计划 23:30 开始、04:30 停止，保留 5% 每周
-额度（每周重置在 05:00，缓冲 30 分钟）。
+这个 fixture 是一个普通的每周重置之夜。队列为空时调度器会正确给出 `no_tasks`；先添加一个
+任务，计划就会变成 RUN（23:30–04:30，每周保留 5%，05:00 重置，缓冲 30 分钟）：
+
+```bash
+nightshift --now 2026-12-29T23:30:00+08:00 \
+  --quota-file examples/quota-snapshot.sample.json \
+  --resets-file examples/reset-events.sample.json add "试跑 fixture" --priority P1
+
+nightshift --now 2026-12-29T23:30:00+08:00 \
+  --quota-file examples/quota-snapshot.sample.json \
+  --resets-file examples/reset-events.sample.json plan
+```
 
 其他可选命令：
 
@@ -205,7 +215,10 @@ nightshift stop                     # 紧急停止：终止当前 agent，并把
 | `nightshift dashboard [--port N]` | 仅本地的 Web Dashboard |
 
 全局参数：`--config PATH`、`--state-dir PATH`、`--now RFC3339`、`--quota-file PATH`、
-`--resets-file PATH`、`--json`、`-v`。
+`--resets-file PATH`、`--assume-idle`、`--json`。
+
+`--assume-idle` 表示把本机视为空闲、没有其他 Codex 在运行；与 `--now` 和 fixture 文件一起用
+可做确定性预演。不加它时，用户仍在操作电脑或另一个 Codex 正在运行会阻止执行。
 
 每次 `plan` 都会回答：当前额度、下一个可能的重置时间及来源、今晚是否执行及原因、计划开始/停止
 时间、保留策略，以及将要执行的任务。
@@ -277,7 +290,7 @@ Codex 执行器使用 `--sandbox workspace-write`，并默认禁用网络。执�
 ## 测试
 
 ```bash
-cargo test              # 54 个测试：29 个单元 + 22 个调度场景 + 3 个假 agent 端到端
+cargo test              # 68 个测试：33 个单元 + 22 个调度场景 + 9 个审计回归 + 4 个假 agent 端到端
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```

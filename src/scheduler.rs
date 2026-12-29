@@ -409,7 +409,24 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
     d.next_reset = anchors.into_iter().min();
 
     let rule = scenario.policy(&cfg.scheduler.policies).clone();
-    d.weekly_reserve_percent = rule.weekly_reserve_percent;
+
+    // The reserve is the most conservative (highest) reserve among all enabled
+    // scenarios that matched this night — not just the scenario that was
+    // selected for display. When nothing matched is enabled the selected
+    // scenario's reserve is still reported for the explanation.
+    let highest_enabled_reserve = d
+        .matched_scenarios
+        .iter()
+        .map(|s| s.policy(&cfg.scheduler.policies))
+        .filter(|p| p.enabled)
+        .map(|p| p.weekly_reserve_percent)
+        .fold(f64::NEG_INFINITY, f64::max);
+    d.weekly_reserve_percent = if highest_enabled_reserve.is_finite() {
+        highest_enabled_reserve
+    } else {
+        rule.weekly_reserve_percent
+    };
+    let reserve_percent = d.weekly_reserve_percent;
 
     let start = window.start.max(now);
     d.planned_start = Some(start);
@@ -436,8 +453,9 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
     });
     end = end.min(max_end);
 
-    // Deadline from the reset event that drove this decision.
-    if matches!(scenario, Scenario::ConfirmedReset) {
+    // Earliest deadline from every matched reset signal (not only the
+    // scenario that was selected for display).
+    if d.matched_scenarios.contains(&Scenario::ConfirmedReset) {
         if let Some(t) = confirmed.iter().filter_map(|e| e.expected_start).min() {
             let deadline = t - buffer;
             d.stop_conditions.push(StopCondition {
@@ -452,7 +470,7 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
             end = end.min(deadline);
         }
     }
-    if matches!(scenario, Scenario::NormalWeeklyReset) {
+    if d.matched_scenarios.contains(&Scenario::NormalWeeklyReset) {
         if let Some(t) = d.next_weekly_reset {
             let deadline = t - buffer;
             d.stop_conditions.push(StopCondition {
@@ -467,7 +485,7 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
             end = end.min(deadline);
         }
     }
-    if matches!(scenario, Scenario::VagueOfficial) {
+    if d.matched_scenarios.contains(&Scenario::VagueOfficial) {
         if let Some(t) = vague.iter().filter_map(|e| e.expires_at).min() {
             let deadline = t - buffer;
             d.stop_conditions.push(StopCondition {
@@ -487,7 +505,7 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
         at: None,
         description: format!(
             "Weekly remaining reaches the {:.0}% reserve",
-            rule.weekly_reserve_percent
+            reserve_percent
         ),
     });
     d.stop_conditions.push(StopCondition {
@@ -525,12 +543,18 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
         ));
         return d;
     }
+    // A recent reset is a hard stop that protects the new quota. It must
+    // never be runnable, even when a user enables the `already_reset` policy.
+    if scenario == Scenario::AlreadyReset {
+        d.reason_code = "recent_reset".into();
+        d.explanation.push(
+            "A reset landed recently: protect the fresh quota and do not run in the same cycle."
+                .into(),
+        );
+        return d;
+    }
     if !rule.enabled {
-        d.reason_code = if scenario == Scenario::AlreadyReset {
-            "recent_reset".into()
-        } else {
-            "policy_disabled".into()
-        };
+        d.reason_code = "policy_disabled".into();
         d.explanation.push(format!(
             "Policy for scenario `{}` is disabled by default → will not run. Enable scheduler.policies.{}.enabled to opt in.",
             scenario.key(),
@@ -559,11 +583,11 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
     }
 
     let wr = d.weekly_remaining.unwrap_or(0.0);
-    if wr <= rule.weekly_reserve_percent {
+    if wr <= reserve_percent {
         d.reason_code = "reserve".into();
         d.explanation.push(format!(
             "Weekly quota remaining {:.1}% is at or below the {:.0}% reserve threshold.",
-            wr, rule.weekly_reserve_percent
+            wr, reserve_percent
         ));
         return d;
     }
@@ -603,7 +627,7 @@ pub fn decide(cfg: &Config, now: DateTime<Utc>, input: &SchedulerInput) -> Decis
     d.explanation.push(format!(
         "Policy `{}` is enabled: reserve {:.0}% of weekly quota; will run in this window.",
         scenario.key(),
-        rule.weekly_reserve_percent
+        reserve_percent
     ));
     d.explanation.push(format!(
         "Planned run: {} → {} ({}).",

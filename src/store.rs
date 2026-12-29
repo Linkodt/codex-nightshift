@@ -16,6 +16,9 @@ pub struct RunLock {
     pub pid: u32,
     pub run_id: String,
     pub started_at: DateTime<Utc>,
+    /// Unique per acquisition. A guard may only remove the lock it created.
+    #[serde(default)]
+    pub token: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -147,51 +150,106 @@ pub struct RunLockGuard {
 
 impl Drop for RunLockGuard {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        // Only remove the exact lock this guard created. Another starter may
+        // have replaced the file after our lock disappeared for any reason.
+        let ours = fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<RunLock>(&raw).ok())
+            .map(|cur| {
+                cur.pid == self.info.pid
+                    && cur.token == self.info.token
+                    && cur.run_id == self.info.run_id
+            })
+            .unwrap_or(false);
+        if ours {
+            let _ = fs::remove_file(&self.path);
+        }
     }
 }
 
 impl Store {
-    /// Acquire the run lock. If a previous process crashed, its lock is stale
-    /// (pid not alive) and gets archived before the new lock is taken.
+    /// Acquire the run lock. The lock file is published atomically (fully
+    /// written temp file + hard_link), so no reader can observe a half-written
+    /// lock. A previous crashed process' lock is archived and replaced; a live
+    /// lock is refused. Dropping a guard only removes the lock it owns.
     pub fn acquire_run_lock(&self, run_id: &str, now: DateTime<Utc>) -> Result<RunLockGuard> {
         self.ensure()?;
         let path = self.run_lock_path();
-        if let Ok(raw) = fs::read_to_string(&path) {
-            if let Ok(prev) = serde_json::from_str::<RunLock>(&raw) {
-                if pid_alive(prev.pid) && prev.pid != std::process::id() {
-                    bail!(
-                        "another nightshift run (pid {}, run {}) is in progress",
-                        prev.pid,
-                        prev.run_id
-                    );
-                }
-                // Stale lock: archive it for the crash-recovery report trail.
-                let archive = self
-                    .sessions_dir()
-                    .join(format!("stale-lock-{}.json", prev.run_id.replace(':', "_")));
-                let _ = fs::create_dir_all(self.sessions_dir());
-                let _ = fs::write(&archive, &raw);
-            }
-            let _ = fs::remove_file(&path);
-        }
+        let token = format!(
+            "{}-{}-{run_id}",
+            std::process::id(),
+            now.timestamp_nanos_opt()
+                .unwrap_or_else(|| now.timestamp_micros() * 1000)
+        );
         let info = RunLock {
             pid: std::process::id(),
             run_id: run_id.to_string(),
             started_at: now,
+            token: token.clone(),
         };
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        // create_new prevents a race between two starters.
-        use std::io::Write;
-        let mut f = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&path)
-            .with_context(|| format!("create run lock {}", path.display()))?;
-        f.write_all(serde_json::to_string(&info)?.as_bytes())?;
-        Ok(RunLockGuard { path, info })
+        let tmp = self
+            .root
+            .join(format!(".run.lock-{}.{}.tmp", std::process::id(), token));
+        fs::write(&tmp, serde_json::to_vec(&info)?)
+            .with_context(|| format!("write run lock temp file {}", tmp.display()))?;
+
+        let result = (|| -> Result<RunLockGuard> {
+            for _ in 0..4 {
+                match fs::hard_link(&tmp, &path) {
+                    Ok(()) => {
+                        return Ok(RunLockGuard {
+                            path,
+                            info: info.clone(),
+                        });
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        let raw = match fs::read_to_string(&path) {
+                            Ok(raw) => raw,
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                            Err(e) => {
+                                return Err(e)
+                                    .with_context(|| format!("read run lock {}", path.display()));
+                            }
+                        };
+                        let prev = match serde_json::from_str::<RunLock>(&raw) {
+                            Ok(prev) => prev,
+                            Err(_) => bail!(
+                                "run lock {} exists but is unreadable; refusing to start",
+                                path.display()
+                            ),
+                        };
+                        if pid_alive(prev.pid) && prev.pid != std::process::id() {
+                            bail!(
+                                "another nightshift run (pid {}, run {}) is in progress",
+                                prev.pid,
+                                prev.run_id
+                            );
+                        }
+                        // Stale lock: archive it for the crash-recovery trail.
+                        let archive = self
+                            .sessions_dir()
+                            .join(format!("stale-lock-{}.json", prev.run_id.replace(':', "_")));
+                        let _ = fs::create_dir_all(self.sessions_dir());
+                        let _ = fs::write(&archive, &raw);
+                        // Only remove the stale file if it is still the same one
+                        // we just inspected; never unlink a fresh lock that raced in.
+                        if fs::read_to_string(&path).map(|x| x == raw).unwrap_or(false) {
+                            let _ = fs::remove_file(&path);
+                        }
+                    }
+                    Err(e) => {
+                        return Err(e)
+                            .with_context(|| format!("create run lock {}", path.display()));
+                    }
+                }
+            }
+            bail!(
+                "could not acquire run lock {} (concurrent writers)",
+                path.display()
+            );
+        })();
+        let _ = fs::remove_file(&tmp);
+        result
     }
 
     /// Reads the current run lock, if any.

@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 use chrono_tz::Tz;
 use clap::{Parser, Subcommand};
+use nightshift::activity::{self, ActivitySnapshot};
 use nightshift::clock::{self, SharedClock};
 use nightshift::config::{self, Config};
 use nightshift::daemon;
@@ -44,9 +45,9 @@ struct Cli {
     /// Print machine-readable JSON where supported
     #[arg(long, global = true)]
     json: bool,
-    /// Verbose diagnostics on stderr
-    #[arg(short, long, global = true)]
-    verbose: bool,
+    /// Treat this machine as idle with no other Codex running (deterministic previews/tests)
+    #[arg(long, global = true)]
+    assume_idle: bool,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -284,7 +285,7 @@ fn print_events(events: &[ResetEvent], tz: Tz, warnings: &[String], origin: &str
             );
         }
     }
-    if events.iter().any(|e| !e.official) {
+    if !events.is_empty() {
         println!("  {}", resets::ATTRIBUTION);
     }
     for w in warnings {
@@ -444,6 +445,11 @@ async fn build_state(
         ),
         Err(_) => (vec![], 0, vec![]),
     };
+    let activity = if cli.assume_idle {
+        ActivitySnapshot::quiet()
+    } else {
+        activity::detect(&[], &[])
+    };
     let decision = scheduler::decide(
         cfg,
         now,
@@ -451,8 +457,8 @@ async fn build_state(
             quota: qf.snapshot.as_ref(),
             events: &feed.events,
             pending_tasks: pending,
-            user_active: false,
-            other_codex_running: false,
+            user_active: activity.user_active,
+            other_codex_running: activity.other_codex_running,
         },
     );
     (qf, feed, decision, tasks, counts)
@@ -737,6 +743,7 @@ async fn run_command(cli: &Cli) -> Result<()> {
                         serde_json::to_string_pretty(&json!({
                             "now": now, "quota": qf.snapshot, "quota_error": qf.error, "quota_source": qf.source,
                             "events": feed.events, "feed_origin": feed.origin, "feed_warnings": feed.warnings,
+                            "attribution": resets::ATTRIBUTION,
                         }))?
                     );
                 } else {
@@ -773,6 +780,7 @@ async fn run_command(cli: &Cli) -> Result<()> {
                         "quota": qf.snapshot, "quota_error": qf.error,
                         "events": feed.events, "feed_origin": feed.origin,
                         "tasks": tasks,
+                        "attribution": resets::ATTRIBUTION,
                     }))?
                 );
                 return Ok(());
@@ -789,15 +797,17 @@ async fn run_command(cli: &Cli) -> Result<()> {
                 ),
             }
             print_decision(&decision, tz);
-            let pending: Vec<&Task> = tasks
-                .iter()
-                .filter(|t| t.status == "pending" || t.status == "scheduled")
-                .collect();
+            if !feed.events.is_empty() {
+                println!("\n{}", resets::ATTRIBUTION);
+            }
+            let eligible = TaskDb::open(&store.db_path())
+                .and_then(|db| db.eligible())
+                .unwrap_or_default();
             println!(
                 "\nEligible tasks ({}) — shown in queue order:",
-                pending.len()
+                eligible.len()
             );
-            for t in tasks.iter().filter(|t| t.status == "pending").take(20) {
+            for t in eligible.iter().take(20) {
                 println!(
                     "  {} P{} {} (max {} min)",
                     t.id, t.priority, t.title, t.max_minutes
@@ -815,6 +825,11 @@ async fn run_command(cli: &Cli) -> Result<()> {
                 executor: executor.clone(),
                 quota_file: cli.quota_file.clone(),
                 resets_file: cli.resets_file.clone(),
+                activity_override: if cli.assume_idle {
+                    Some(ActivitySnapshot::quiet())
+                } else {
+                    None
+                },
             };
             let res = runner::run(&cfg, &store, &clock, &opts).await?;
             if cli.json {

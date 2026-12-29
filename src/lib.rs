@@ -3,6 +3,7 @@
 //! The crate exposes its modules so the scheduler, guard, and parsers can be
 //! tested without touching the network, a real Codex installation, or real quota.
 
+pub mod activity;
 pub mod clock;
 pub mod config;
 pub mod daemon;

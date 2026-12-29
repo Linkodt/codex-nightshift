@@ -123,6 +123,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = (u) => { try { const x = new URL(u); return (x.protocol === "http:" || x.protocol === "https:") ? x.href : ""; } catch { return ""; } };
 const num = (n, d = 1) => (n === null || n === undefined || Number.isNaN(Number(n))) ? "—" : Number(n).toFixed(d);
 const fmtTime = (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? s : d.toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"}); };
 const fmtFull = (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? s : d.toLocaleString(); };
@@ -191,7 +192,7 @@ function renderState(s) {
     <div class="event">
       <div class="t"><span class="stage">${esc(e.stage)}</span>${esc(e.title || e.id)} ${e.official ? '<span class="pill good">official</span>' : '<span class="pill">third-party</span>'}</div>
       <div class="m">type ${esc(e.reset_type)} · confidence ${esc(e.confidence)} · expected ${esc(fmtTime(e.expected_start))} · earliest ${esc(fmtTime(e.earliest))} · latest ${esc(fmtTime(e.latest))} · actual ${esc(fmtTime(e.actual_at))} · expires ${esc(fmtTime(e.expires_at))}</div>
-      <div class="m">${(e.sources || []).map(src => src.url ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.provider || src.author || "source")}</a>` : esc(src.provider || "source")).join(" · ")}</div>
+      <div class="m">${(e.sources || []).map(src => { const u = safeUrl(src.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(src.provider || src.author || "source")}</a>` : esc(src.provider || "source"); }).join(" · ")}</div>
     </div>`).join("") : `<div class="empty">No reset events.</div>`;
   $("feed-origin").textContent = "feed: " + (s.feed_origin || "—") + (s.generated_at ? " · generated " + fmtTime(s.generated_at) : "");
 

@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Activity gates (`user_active`, `other_codex_running`) are now wired into `plan`, `run`, the
+  dashboard and the daemon; `--assume-idle` keeps previews deterministic.
+- Policy reserve is the highest value among all enabled matched policies, and every matched
+  scenario contributes its deadline (earliest deadline wins).
+- `already_reset` can never run, even when its policy entry is enabled.
+- Event merging never promotes an unofficial scheduled event to official, and events covering
+  different plans are no longer merged.
+- Config validation rejects unknown timezones, non-loopback `dashboard.bind` values and
+  out-of-range numeric settings instead of panicking or silently falling back to UTC.
+- Run lock is published atomically with an owner token; a guard never removes another run's
+  lock. Task claims are conditional updates and crash recovery leaves the current run's tasks
+  alone. Guard polling no longer blocks the STOP/deadline loop, and the whole process group is
+  cleaned up on stop.
+- Task-state writes are checked; the worktree opt-out never auto-commits the user's checkout
+  and still reports a diff against the recorded base.
+- `--json`/`plan` outputs always carry the GPT Resets attribution, `plan` lists the same
+  eligible tasks as its count, IPv6 dashboard URLs are bracketed, event source links accept
+  only http(s), and the inert `-v` flag was removed.
+
+### Tests
+
+- 68 tests: 33 unit, 22 scheduler scenarios, 9 audit regressions (`tests/regressions.rs`),
+  4 fake-agent e2e (`tests/e2e_fake_agent.rs`).
+
 ## [0.1.0] — 2026-12-29
 
 First public release: a local, testable scheduling MVP.

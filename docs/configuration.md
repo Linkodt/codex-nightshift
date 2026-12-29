@@ -197,7 +197,7 @@ isolated from your source tree. Branches are named `nightshift/<YYYY-MM-DD>/<tas
 |---|---|---|
 | `report.keep` | `60` | Number of old reports kept |
 | `daemon.heartbeat_seconds` | `300` | Daemon evaluation interval |
-| `dashboard.bind` | `"127.0.0.1"` | Bind host; keep it on localhost |
+| `dashboard.bind` | `"127.0.0.1"` | Bind host — loopback only (`127.0.0.1`, `::1`); other values are rejected by config validation |
 | `dashboard.port` | `8787` | Dashboard port (`--port` overrides) |
 
 ## Environment variables
@@ -211,4 +211,7 @@ isolated from your source tree. Branches are named `nightshift/<YYYY-MM-DD>/<tas
 ## Fixture / deterministic flags
 
 `--now RFC3339` freezes the clock; `--quota-file` and `--resets-file` replace the quota and reset
-inputs. They are meant for tests, dry runs and demos.
+inputs. `--assume-idle` overrides the user-activity / other-Codex detector, so deterministic previews
+do not depend on who is using the computer. They are meant for tests, dry runs and demos. A bad
+timezone, a non-loopback `dashboard.bind` or an overflowing duration is rejected by
+`nightshift config validate`.

@@ -665,7 +665,7 @@ fn s22_crash_restart_does_not_duplicate_running_tasks() {
     // ...and after a crash the stale `running` task goes back to pending
     // exactly once, without being completed or duplicated.
     let recovered = db
-        .recover_stale_running(now() + Duration::minutes(1))
+        .recover_stale_running(now() + Duration::minutes(1), None)
         .unwrap();
     assert_eq!(recovered, 1);
     let again = db.get(&t.id).unwrap().unwrap();

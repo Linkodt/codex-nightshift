@@ -10,7 +10,7 @@
     <a href="https://github.com/Linkodt/codex-nightshift/releases/tag/v0.1.0"><img src="https://img.shields.io/github/v/release/Linkodt/codex-nightshift?color=7aa2ff&amp;label=release" alt="Release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7aa2ff.svg" alt="License: MIT"></a>
     <img src="https://img.shields.io/badge/Rust-2021-f6c453.svg" alt="Rust 2021">
-    <a href="#testing"><img src="https://img.shields.io/badge/tests-54%20passing-63e6c5.svg" alt="54 tests passing"></a>
+    <a href="#testing"><img src="https://img.shields.io/badge/tests-68%20passing-63e6c5.svg" alt="68 tests passing"></a>
   </p>
 
   <p>
@@ -181,8 +181,19 @@ nightshift --now 2026-12-29T23:30:00+08:00 \
   --resets-file examples/reset-events.sample.json plan
 ```
 
-That fixture is a normal weekly reset night: NightShift plans to run from 23:30 to 04:30, keeping a
-5% weekly reserve (weekly reset at 05:00, buffer 30 minutes).
+That fixture is a normal weekly reset night. With an empty queue the scheduler correctly reports
+`no_tasks`; add one task first and the plan becomes RUN (23:30–04:30, 5% weekly reserve, weekly
+reset at 05:00, 30 min buffer):
+
+```bash
+nightshift --now 2026-12-29T23:30:00+08:00 \
+  --quota-file examples/quota-snapshot.sample.json \
+  --resets-file examples/reset-events.sample.json add "Try the fixture" --priority P1
+
+nightshift --now 2026-12-29T23:30:00+08:00 \
+  --quota-file examples/quota-snapshot.sample.json \
+  --resets-file examples/reset-events.sample.json plan
+```
 
 Optional bits:
 
@@ -213,7 +224,11 @@ nightshift stop                     # emergency stop; the current agent is termi
 | `nightshift dashboard [--port N]` | Local web dashboard (127.0.0.1 only) |
 
 Global flags: `--config PATH`, `--state-dir PATH`, `--now RFC3339`, `--quota-file PATH`,
-`--resets-file PATH`, `--json`, `-v`.
+`--resets-file PATH`, `--assume-idle`, `--json`.
+
+`--assume-idle` treats the machine as idle with no other Codex running; combine it with `--now`
+and fixture files for deterministic previews. Without it, active user input or another Codex
+process gates a run.
 
 Every `plan` output answers: quota now, the next possible reset and its source, whether we run
 tonight and why, planned start/stop, reserve policy, and the tasks that would run.
@@ -287,14 +302,15 @@ CLI plus the local dashboard.
 ## Testing
 
 ```bash
-cargo test              # 54 tests: 29 unit + 22 scheduler scenarios + 3 fake-agent e2e
+cargo test              # 68 tests: 33 unit + 22 scheduler scenarios + 9 audit regressions + 4 fake-agent e2e
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
 Tests never spend real quota: they use simulated clocks, fixture quota snapshots and reset events,
 and a fake shell agent. The 22 scenario tests map to the acceptance list in
-[docs/TESTING.md](docs/TESTING.md). See also `tests/scenarios.rs`.
+[docs/TESTING.md](docs/TESTING.md). `tests/regressions.rs` pins the audit fixes (timing,
+locking, merge and worktree safety). See also `tests/scenarios.rs`.
 
 ## Roadmap
 

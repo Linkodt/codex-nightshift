@@ -7,8 +7,9 @@
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::process::Command;
 
 use crate::config::QuotaConfig;
 use crate::model::{QuotaSnapshot, QuotaWindow, WindowKind};
@@ -91,31 +92,22 @@ pub fn snapshot_from_status(value: &Value, now: DateTime<Utc>) -> Result<QuotaSn
 }
 
 /// Run `sleepytoken status --json` with a bounded wait.
-pub fn fetch_sleepytoken(qc: &QuotaConfig, now: DateTime<Utc>) -> Result<QuotaSnapshot> {
+pub async fn fetch_sleepytoken(qc: &QuotaConfig, now: DateTime<Utc>) -> Result<QuotaSnapshot> {
     let bin = &qc.sleepytoken_bin;
-    let mut child = Command::new(bin)
-        .args(["status", "--json"])
+    let mut cmd = Command::new(bin);
+    cmd.args(["status", "--json"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()
-        .with_context(|| format!("could not run `{bin} status --json`"))?;
+        .kill_on_drop(true);
+    let out = tokio::time::timeout(
+        Duration::from_secs(qc.app_server_timeout_seconds.max(3)),
+        cmd.output(),
+    )
+    .await
+    .map_err(|_| anyhow!("`{bin} status --json` timed out"))?
+    .with_context(|| format!("could not run `{bin} status --json`"))?;
 
-    let deadline = Instant::now() + Duration::from_secs(qc.app_server_timeout_seconds.max(3));
-    loop {
-        match child.try_wait() {
-            Ok(Some(_status)) => break,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-            Ok(None) => {
-                let _ = child.kill();
-                bail!("`{bin} status --json` timed out");
-            }
-            Err(e) => bail!("waiting for {bin}: {e}"),
-        }
-    }
-    let out = child
-        .wait_with_output()
-        .context("collect sleepytoken output")?;
     if !out.status.success() {
         bail!(
             "`{bin} status --json` exited with {}: {}",

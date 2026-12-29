@@ -7,6 +7,7 @@
 //! message file NightShift asks for.
 
 use chrono::{DateTime, Duration, TimeZone, Utc};
+use nightshift::activity::ActivitySnapshot;
 use nightshift::clock::{self, FixedClock};
 use nightshift::config::Config;
 use nightshift::model::{QuotaSnapshot, QuotaWindow, WindowKind};
@@ -129,6 +130,7 @@ fn opts(env: &Env) -> RunOptions {
         executor: None,
         quota_file: Some(env.quota_file.clone()),
         resets_file: Some(env.resets_file.clone()),
+        activity_override: Some(ActivitySnapshot::quiet()),
     }
 }
 
@@ -262,4 +264,34 @@ async fn e2e_hanging_agent_is_killed_at_the_task_timeout() {
     let failed = db.get(&t.id).unwrap().unwrap();
     assert_eq!(failed.status, "failed");
     assert!(failed.result.unwrap_or_default().contains("timeout"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn e2e_user_activity_gate_is_wired_into_the_runner() {
+    let env = setup(FAKE_OK);
+    let db = TaskDb::open(&env.store.db_path()).unwrap();
+    let t = db
+        .add(
+            &NewTask::new("should not run while the user is active"),
+            env.at,
+        )
+        .unwrap();
+
+    let mut o = opts(&env);
+    o.activity_override = Some(ActivitySnapshot {
+        user_active: true,
+        other_codex_running: false,
+    });
+    let clk = clock::fixed(env.at);
+    let result = runner::run(&env.cfg, &env.store, &clk, &o).await.unwrap();
+
+    assert_eq!(
+        result.record.stop_reason.as_deref(),
+        Some("skip:user_active"),
+        "{:?}",
+        result.record.stop_detail
+    );
+    assert!(result.record.tasks.is_empty());
+    assert_eq!(db.get(&t.id).unwrap().unwrap().status, "pending");
+    assert!(!env.store.run_lock_path().exists());
 }

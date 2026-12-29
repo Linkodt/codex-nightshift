@@ -14,9 +14,16 @@ network. They use:
 - temporary directories, temporary git repositories, and a **fake shell "agent"**
   (`tests/e2e_fake_agent.rs`).
 
-Current suite: **54 tests** = 29 unit tests (parsers, config, store, scheduler decision, guard,
-worktree, todo parser, executors, reset merge, report) + **22 scenario tests**
-(`tests/scenarios.rs`) + **3 end-to-end fake-agent tests** (`tests/e2e_fake_agent.rs`).
+Current suite: **68 tests** = 33 unit tests (parsers, config, store, scheduler decision, guard,
+worktree, todo parser, executors, reset merge, report, activity detection, daemon pid guard) +
+**22 scenario tests** (`tests/scenarios.rs`) + **9 audit regression tests**
+(`tests/regressions.rs`) + **4 end-to-end fake-agent tests** (`tests/e2e_fake_agent.rs`).
+
+The regression tests pin the findings of the v0.1.0 audit: the combined deadlines and reserves,
+unconditional `already_reset`, official/unofficial merge ordering and plan coverage, config
+validation, run-lock ownership, run-aware crash recovery and the worktree opt-out never
+auto-committing the user's checkout. The fourth e2e test checks that the user-activity gate is
+wired into the runner (`--assume-idle` / `ActivitySnapshot` override keep tests deterministic).
 
 ## The 22 acceptance scenarios
 

@@ -6,7 +6,7 @@ This repository is a Rust CLI + embedded local dashboard. Read `README.md` and
 ## Commands
 
 ```bash
-cargo test                          # must stay green: unit + 22 scenario + 3 e2e tests
+cargo test                          # must stay green: 33 unit + 22 scenario + 9 regression + 4 e2e tests (68)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 cargo build --release
@@ -26,7 +26,8 @@ Rust toolchain on the maintainer machine: `~/.dsh/im/.cargo/bin`. No network is 
 - `src/worktree.rs` — isolated branches and local commits.
 - `src/store.rs`, `src/config.rs`, `src/model.rs`, `src/timeutil.rs`, `src/clock.rs` — infrastructure.
 - `src/web.rs` + `src/web/index.html` — localhost dashboard.
-- `tests/scenarios.rs` — the 22 acceptance scenarios; `tests/e2e_fake_agent.rs` — fake-agent e2e.
+- `tests/scenarios.rs` — the 22 acceptance scenarios; `tests/regressions.rs` — audit regressions;
+  `tests/e2e_fake_agent.rs` — fake-agent e2e.
 - `docs/` — architecture, scheduling, configuration, testing, privacy/security.
 
 ## Invariants — do not regress

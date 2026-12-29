@@ -517,8 +517,28 @@ fn anchor(e: &ResetEvent) -> Option<DateTime<Utc>> {
         .or(e.announced_at)
 }
 
+fn coverage_overlaps(a: &ResetEvent, b: &ResetEvent) -> bool {
+    let all = |e: &ResetEvent| {
+        e.scope.eq_ignore_ascii_case("all") || e.plans.iter().any(|p| p.eq_ignore_ascii_case("all"))
+    };
+    if all(a) || all(b) {
+        return true;
+    }
+    if a.scope.eq_ignore_ascii_case(&b.scope) {
+        return true;
+    }
+    a.plans
+        .iter()
+        .any(|x| b.plans.iter().any(|y| x.eq_ignore_ascii_case(y)))
+}
+
 fn same_episode(a: &ResetEvent, b: &ResetEvent) -> bool {
     if a.stage.is_landed() != b.stage.is_landed() {
+        return false;
+    }
+    // Two plan-scoped announcements that cover different plans are different
+    // episodes; merging them would silently erase one plan's coverage.
+    if !coverage_overlaps(a, b) {
         return false;
     }
     // Banked reset cards are unrelated to automatic full resets.
@@ -566,9 +586,10 @@ fn merge_into(mut a: ResetEvent, b: ResetEvent) -> ResetEvent {
     if primary.id.len() < a.id.len() {
         a.id = primary.id.clone();
     }
-    if primary.official {
-        a.official = true;
-    }
+    // The winning (more advanced) record is authoritative for officialness;
+    // an unofficial hint must not turn into an official promise just because
+    // it merged with a record that happens to be official.
+    a.official = primary.official;
     if primary.title.is_some() {
         a.title = primary.title.clone();
     }
@@ -600,6 +621,14 @@ fn merge_into(mut a: ResetEvent, b: ResetEvent) -> ResetEvent {
     a.last_updated = a.last_updated.max(b.last_updated);
     if a.scope != "all" && b.scope == "all" {
         a.scope = "all".into();
+    } else if !a.scope.eq_ignore_ascii_case(&b.scope) && !b.scope.is_empty() {
+        // Preserve both plan scopes as plan entries so covers_plan still sees
+        // the union after merging two differently scoped reports.
+        for s in [a.scope.clone(), b.scope.clone()] {
+            if !a.plans.iter().any(|p| p.eq_ignore_ascii_case(&s)) {
+                a.plans.push(s);
+            }
+        }
     }
     for p in b.plans {
         if !a.plans.contains(&p) {

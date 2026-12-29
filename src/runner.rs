@@ -1,6 +1,7 @@
 //! The NightShift session runner: plan → claim tasks → supervise → stop on
 //! guard conditions → write a morning report.
 
+use crate::activity::{self, ActivitySnapshot};
 use crate::clock::SharedClock;
 use crate::config::Config;
 use crate::executor::{self, build_prompt, ExecRequest, Executor};
@@ -15,7 +16,9 @@ use crate::tasks::{Task, TaskDb};
 use crate::worktree;
 use anyhow::Result;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -29,6 +32,39 @@ pub struct RunOptions {
     pub quota_file: Option<PathBuf>,
     /// Deterministic reset feed input (equivalent to `--resets-file`).
     pub resets_file: Option<PathBuf>,
+    /// Deterministic activity input for tests; None means use the live detectors.
+    pub activity_override: Option<ActivitySnapshot>,
+}
+
+fn activity_now(
+    opts: &RunOptions,
+    exclude_pids: &[u32],
+    exclude_pgids: &[u32],
+) -> ActivitySnapshot {
+    match opts.activity_override {
+        Some(snapshot) => snapshot,
+        None => activity::detect(exclude_pids, exclude_pgids),
+    }
+}
+
+/// Persist a task state transition, retrying briefly on SQLite busy errors.
+/// A state-write failure must never be swallowed: it would leave the task
+/// "running" while the report says completed, and a restart would redo it.
+fn persist<T>(what: &str, mut op: impl FnMut() -> Result<T>) -> Result<T> {
+    let mut last: Option<anyhow::Error> = None;
+    for attempt in 0..4 {
+        match op() {
+            Ok(value) => return Ok(value),
+            Err(e) => {
+                last = Some(e);
+                if attempt < 3 {
+                    std::thread::sleep(Duration::from_millis(25 * (attempt + 1)));
+                }
+            }
+        }
+    }
+    Err(last.expect("at least one attempt"))
+        .map_err(|e| e.context(format!("could not persist {what}")))
 }
 
 #[derive(Debug, Clone)]
@@ -126,6 +162,7 @@ pub async fn run(
     let quota_fetch = fetch_quota(cfg, initial_now, opts.quota_file.as_deref()).await;
     let feed = load_reset_feed(cfg, store, initial_now, opts.resets_file.as_deref(), false).await;
     let pending = db.pending_count()?;
+    let activity = activity_now(opts, &[], &[]);
     let mut decision = decide(
         cfg,
         initial_now,
@@ -133,8 +170,8 @@ pub async fn run(
             quota: quota_fetch.snapshot.as_ref(),
             events: &feed.events,
             pending_tasks: pending,
-            user_active: false,
-            other_codex_running: false,
+            user_active: activity.user_active,
+            other_codex_running: activity.other_codex_running,
         },
     );
     let executor_name = opts
@@ -196,7 +233,7 @@ pub async fn run(
 
     let run_id = format!("run-{}", initial_now.format("%Y%m%d-%H%M%S"));
     let _lock = store.acquire_run_lock(&run_id, initial_now)?;
-    let recovered = db.recover_stale_running(initial_now)?;
+    let recovered = db.recover_stale_running(initial_now, Some(&run_id))?;
     if recovered > 0 {
         notes.push(format!(
             "Recovered {recovered} interrupted task(s) from a previous session back to pending; stale run lock cleaned."
@@ -221,6 +258,7 @@ pub async fn run(
         let q2 = fetch_quota(cfg, now2, opts.quota_file.as_deref()).await;
         let f2 = load_reset_feed(cfg, store, now2, opts.resets_file.as_deref(), false).await;
         let pending2 = db.pending_count()?;
+        let activity2 = activity_now(opts, &[], &[]);
         decision = decide(
             cfg,
             now2,
@@ -228,8 +266,8 @@ pub async fn run(
                 quota: q2.snapshot.as_ref(),
                 events: &f2.events,
                 pending_tasks: pending2,
-                user_active: false,
-                other_codex_running: false,
+                user_active: activity2.user_active,
+                other_codex_running: activity2.other_codex_running,
             },
         );
         quota_before = q2.snapshot.clone();
@@ -316,6 +354,7 @@ pub async fn run(
 
     loop {
         // Guard check before claiming the next task.
+        let activity = activity_now(opts, &[], &[]);
         let (verdict, _snap, _early) = guard_now(
             cfg,
             store,
@@ -324,6 +363,7 @@ pub async fn run(
             started_at,
             opts.quota_file.as_deref(),
             opts.resets_file.as_deref(),
+            activity,
         )
         .await;
         if let GuardVerdict::Stop(stop) = verdict {
@@ -401,6 +441,7 @@ fn is_reset_kind(kind: &str) -> bool {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn guard_now(
     cfg: &Config,
     store: &Store,
@@ -409,6 +450,7 @@ async fn guard_now(
     started_at: DateTime<Utc>,
     quota_file: Option<&Path>,
     resets_file: Option<&Path>,
+    activity: ActivitySnapshot,
 ) -> (GuardVerdict, Option<QuotaSnapshot>, bool) {
     let now = clock.now();
     let qf = fetch_quota(cfg, now, quota_file).await;
@@ -426,8 +468,8 @@ async fn guard_now(
         baseline,
         user_stop: user_stop.as_ref(),
         landed_event: landed,
-        user_active: false,
-        other_codex_running: false,
+        user_active: activity.user_active,
+        other_codex_running: activity.other_codex_running,
     };
     let verdict = guard::check(&ctx);
     let early = matches!(&verdict, GuardVerdict::Stop(s) if is_reset_kind(s.kind()));
@@ -465,7 +507,9 @@ async fn execute_task(
         Ok(w) => w,
         Err(e) => {
             let msg = format!("worktree preparation failed: {e:#}");
-            let _ = db.fail(&task.id, Some(&msg), clock.now());
+            persist("task failure", || {
+                db.fail(&task.id, Some(&msg), clock.now())
+            })?;
             outcome.ended_at = Some(clock.now());
             outcome.stop_reason = Some("worktree_error".into());
             outcome.result = Some(msg);
@@ -481,7 +525,7 @@ async fn execute_task(
         let mut t = task.clone();
         t.branch = wt.branch.clone();
         t.worktree = Some(wt.path.display().to_string());
-        let _ = db.save(&t);
+        persist("task worktree metadata", || db.save(&t))?;
     }
 
     let prompt = build_prompt(&task.id, &task.title, &task.description, &wt.path);
@@ -539,7 +583,9 @@ async fn execute_task(
         Ok(c) => c,
         Err(e) => {
             let msg = format!("failed to spawn {}: {e}", spec.program);
-            let _ = db.fail(&task.id, Some(&msg), clock.now());
+            persist("task failure", || {
+                db.fail(&task.id, Some(&msg), clock.now())
+            })?;
             outcome.ended_at = Some(clock.now());
             outcome.stop_reason = Some("spawn_error".into());
             outcome.result = Some(msg);
@@ -595,6 +641,10 @@ async fn execute_task(
     let mut stop_hit: Option<(String, String)> = None;
     let mut timed_out = false;
     let mut exit_status: Option<std::process::ExitStatus> = None;
+    let child_pid = child.id().unwrap_or(0);
+    type GuardFuture<'a> =
+        Pin<Box<dyn Future<Output = (GuardVerdict, Option<QuotaSnapshot>, bool)> + 'a>>;
+    let mut pending_guard: Option<GuardFuture<'_>> = None;
 
     loop {
         match child.try_wait() {
@@ -608,7 +658,41 @@ async fn execute_task(
                 break;
             }
         }
-        tokio::time::sleep(Duration::from_millis(400)).await;
+        if pending_guard.is_none() && tokio::time::Instant::now() >= next_guard {
+            next_guard = tokio::time::Instant::now() + poll;
+            let activity = activity_now(opts, &[child_pid], &[child_pid]);
+            pending_guard = Some(Box::pin(guard_now(
+                cfg,
+                store,
+                clock,
+                baseline,
+                session_started,
+                opts.quota_file.as_deref(),
+                opts.resets_file.as_deref(),
+                activity,
+            )));
+        }
+        if pending_guard.is_some() {
+            // Wait for the guard check, but never block the deadline / STOP
+            // checks behind slow quota or reset-feed I/O.
+            let result = {
+                let fut = pending_guard.as_mut().expect("guard future");
+                tokio::select! {
+                    biased;
+                    verdict = fut => Some(verdict),
+                    _ = tokio::time::sleep(Duration::from_millis(400)) => None,
+                }
+            };
+            if let Some((verdict, _q, _early)) = result {
+                pending_guard = None;
+                if let GuardVerdict::Stop(s) = verdict {
+                    stop_hit = Some((s.kind().to_string(), s.detail()));
+                    break;
+                }
+            }
+        } else {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+        }
         let now = clock.now();
         if now >= task_deadline {
             timed_out = true;
@@ -628,32 +712,21 @@ async fn execute_task(
             ));
             break;
         }
-        if tokio::time::Instant::now() >= next_guard {
-            next_guard = tokio::time::Instant::now() + poll;
-            let (verdict, _q, _early) = guard_now(
-                cfg,
-                store,
-                clock,
-                baseline,
-                session_started,
-                opts.quota_file.as_deref(),
-                opts.resets_file.as_deref(),
-            )
-            .await;
-            if let GuardVerdict::Stop(s) = verdict {
-                stop_hit = Some((s.kind().to_string(), s.detail()));
-                break;
-            }
-        }
     }
+    // Drop any in-flight guard check; its child processes (app-server) are
+    // configured with kill_on_drop.
+    drop(pending_guard);
 
     if !matches!(exit_status, Some(s) if s.success()) && stop_hit.is_none() && !timed_out {
         // non-success exit handled below via exit_status
     }
 
     if exit_status.is_none() {
-        terminate_child(&mut child).await;
+        terminate_child(&mut child, child_pid).await;
     }
+    // A leader exiting (normally or on SIGTERM) can leave grandchildren behind
+    // in the same process group. Make sure the whole group is gone.
+    cleanup_process_group(child_pid).await;
     let _ = tokio::time::timeout(Duration::from_secs(5), h_out).await;
     let _ = tokio::time::timeout(Duration::from_secs(5), h_err).await;
 
@@ -675,7 +748,9 @@ async fn execute_task(
     }
 
     if timed_out {
-        let _ = db.fail(&task.id, Some("task timeout: max_minutes reached"), now);
+        persist("task timeout", || {
+            db.fail(&task.id, Some("task timeout: max_minutes reached"), now)
+        })?;
         outcome.status = "failed".into();
         outcome.stop_reason = Some("task_timeout".into());
         outcome.result = Some(format!(
@@ -691,7 +766,7 @@ async fn execute_task(
 
     if let Some((kind, detail)) = stop_hit {
         let why = format!("{kind}: {detail}");
-        let _ = db.requeue(&task.id, now, &why);
+        persist("task requeue", || db.requeue(&task.id, now, &why))?;
         outcome.status = "requeued".into();
         outcome.stop_reason = Some(kind.clone());
         return Ok(TaskRunResult {
@@ -712,7 +787,7 @@ async fn execute_task(
             }
             Err(e) => {
                 let msg = format!("auto-commit failed: {e:#}");
-                let _ = db.fail(&task.id, Some(&msg), now);
+                persist("task failure", || db.fail(&task.id, Some(&msg), now))?;
                 outcome.status = "failed".into();
                 outcome.stop_reason = Some("commit_error".into());
                 outcome.result = Some(msg);
@@ -729,7 +804,9 @@ async fn execute_task(
             .chars()
             .take(240)
             .collect::<String>();
-        let _ = db.complete(&task.id, Some(&short), now);
+        persist("task completion", || {
+            db.complete(&task.id, Some(&short), now)
+        })?;
         outcome.status = "completed".into();
         return Ok(TaskRunResult {
             outcome,
@@ -742,7 +819,7 @@ async fn execute_task(
         .map(|c| c.to_string())
         .unwrap_or_else(|| "signal".into());
     let msg = format!("executor exited with {code}");
-    let _ = db.fail(&task.id, Some(&msg), now);
+    persist("task failure", || db.fail(&task.id, Some(&msg), now))?;
     outcome.status = "failed".into();
     outcome.stop_reason = Some("executor_failed".into());
     if outcome.result.is_none() {
@@ -784,22 +861,59 @@ fn extract_verification(text: &str) -> Option<String> {
     }
 }
 
-async fn terminate_child(child: &mut tokio::process::Child) {
+fn process_group_alive(pgid: u32) -> bool {
     #[cfg(unix)]
     {
-        if let Some(pid) = child.id() {
-            unsafe {
-                libc::kill(-(pid as i32), libc::SIGTERM);
+        pgid != 0 && unsafe { libc::kill(-(pgid as i32), 0) } == 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pgid;
+        false
+    }
+}
+
+/// After the executor leader has exited (or was terminated), make sure no
+/// grandchildren remain in its process group.
+async fn cleanup_process_group(pgid: u32) {
+    #[cfg(unix)]
+    if pgid != 0 && process_group_alive(pgid) {
+        unsafe {
+            libc::kill(-(pgid as i32), libc::SIGTERM);
+        }
+        for _ in 0..20 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            if !process_group_alive(pgid) {
+                return;
             }
         }
+        if process_group_alive(pgid) {
+            unsafe {
+                libc::kill(-(pgid as i32), libc::SIGKILL);
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
     }
+    #[cfg(not(unix))]
+    let _ = pgid;
+}
+
+async fn terminate_child(child: &mut tokio::process::Child, pgid: u32) {
+    #[cfg(unix)]
+    if pgid != 0 {
+        unsafe {
+            libc::kill(-(pgid as i32), libc::SIGTERM);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = pgid;
     match tokio::time::timeout(Duration::from_secs(3), child.wait()).await {
         Ok(_) => {}
         Err(_) => {
             #[cfg(unix)]
-            if let Some(pid) = child.id() {
+            if pgid != 0 {
                 unsafe {
-                    libc::kill(-(pid as i32), libc::SIGKILL);
+                    libc::kill(-(pgid as i32), libc::SIGKILL);
                 }
             }
             let _ = child.kill().await;

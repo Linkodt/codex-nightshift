@@ -77,6 +77,7 @@ async fn api_state(State(st): State<AppState>) -> Json<Value> {
         Err(_) => (vec![], 0),
     };
 
+    let act = crate::activity::detect(&[], &[]);
     let decision = scheduler::decide(
         &st.cfg,
         now,
@@ -84,8 +85,8 @@ async fn api_state(State(st): State<AppState>) -> Json<Value> {
             quota: quota_fetch.snapshot.as_ref(),
             events: &feed.events,
             pending_tasks: pending,
-            user_active: false,
-            other_codex_running: false,
+            user_active: act.user_active,
+            other_codex_running: act.other_codex_running,
         },
     );
 
@@ -99,6 +100,7 @@ async fn api_plan(State(st): State<AppState>) -> Json<Value> {
     let pending = TaskDb::open(&st.store.db_path())
         .and_then(|d| d.pending_count())
         .unwrap_or(0);
+    let act = crate::activity::detect(&[], &[]);
     let decision = scheduler::decide(
         &st.cfg,
         now,
@@ -106,8 +108,8 @@ async fn api_plan(State(st): State<AppState>) -> Json<Value> {
             quota: quota_fetch.snapshot.as_ref(),
             events: &feed.events,
             pending_tasks: pending,
-            user_active: false,
-            other_codex_running: false,
+            user_active: act.user_active,
+            other_codex_running: act.other_codex_running,
         },
     );
     Json(json!(decision))
@@ -162,14 +164,15 @@ pub async fn serve(cfg: Config, store: Store, clock: SharedClock) -> anyhow::Res
     };
     let host = st.cfg.dashboard.bind.clone();
     let port = st.cfg.dashboard.port;
-    let addr = format!("{host}:{port}");
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
-    let display = if host == "0.0.0.0" || host == "::" {
-        "127.0.0.1"
+    // IPv6 literals need brackets in a host:port socket address and URL.
+    let addr_host = if host.contains(':') {
+        format!("[{host}]")
     } else {
-        host.as_str()
+        host.clone()
     };
-    eprintln!("Codex NightShift dashboard: http://{display}:{port}");
+    let addr = format!("{addr_host}:{port}");
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    eprintln!("Codex NightShift dashboard: http://{addr_host}:{port}");
     eprintln!("Local only. Press Ctrl+C to stop.");
     let app = Router::new()
         .route("/", get(index))

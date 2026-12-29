@@ -19,6 +19,9 @@ pub struct PreparedWorktree {
     pub base_ref: Option<String>,
     pub scratch: bool,
     pub reused: bool,
+    /// True only for a worktree NightShift created or owns. Auto-commit is
+    /// never allowed in the user's own checkout (worktree.enabled = false).
+    pub managed: bool,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize, PartialEq)]
@@ -93,6 +96,7 @@ pub fn prepare(
                 base_ref: None,
                 scratch: task.repo.is_none(),
                 reused: true,
+                managed: true,
             });
         }
     }
@@ -108,13 +112,18 @@ pub fn prepare(
         }
         if !cfg.worktree.enabled {
             // Explicit opt-out: run directly in the repository. Still never
-            // push/merge automatically.
+            // push/merge/auto-commit automatically: the user's checkout may
+            // contain unrelated work that must not be swept into a commit.
+            let head = git(repo, &["rev-parse", "HEAD"])
+                .ok()
+                .filter(|x| !x.is_empty());
             return Ok(PreparedWorktree {
                 path: repo.clone(),
                 branch: None,
-                base_ref: Some("HEAD".into()),
+                base_ref: head,
                 scratch: false,
                 reused: true,
+                managed: false,
             });
         }
         if !is_git_repo(repo) {
@@ -132,6 +141,7 @@ pub fn prepare(
                 base_ref: None,
                 scratch: false,
                 reused: true,
+                managed: true,
             });
         }
 
@@ -164,6 +174,7 @@ pub fn prepare(
             base_ref: if base.is_empty() { None } else { Some(base) },
             scratch: false,
             reused: false,
+            managed: true,
         });
     }
 
@@ -180,6 +191,7 @@ pub fn prepare(
             base_ref: None,
             scratch: true,
             reused: true,
+            managed: true,
         });
     }
     std::fs::create_dir_all(&path)?;
@@ -212,6 +224,7 @@ pub fn prepare(
         base_ref: None,
         scratch: true,
         reused: false,
+        managed: true,
     })
 }
 
@@ -240,6 +253,11 @@ pub fn commit_all(
     task_id: &str,
     title: &str,
 ) -> Result<Option<String>> {
+    if !wt.managed {
+        // Never commit in the user's own checkout: worktree.enabled = false
+        // means report the diff, leave the repository state untouched.
+        return Ok(None);
+    }
     if !cfg.worktree.auto_commit {
         return Ok(None);
     }
@@ -278,9 +296,15 @@ pub fn commit_all(
 /// scratch repos / worktree-disabled runs without a base).
 pub fn diff_stats(wt: &PreparedWorktree, commit: Option<&str>) -> DiffStats {
     let mut stats = DiffStats::default();
-    let range: Option<String> = match &wt.base_ref {
-        Some(base) if !base.is_empty() => Some(format!("{base}..HEAD")),
-        _ => commit.map(|_| "HEAD~1..HEAD".to_string()),
+    let range: Option<String> = match (&wt.base_ref, commit) {
+        (Some(base), Some(_)) if !base.is_empty() => Some(format!("{base}..HEAD")),
+        (Some(base), None) if !base.is_empty() => {
+            // No commit was made (worktree-disabled run or auto_commit off):
+            // count the working tree against the recorded base SHA.
+            Some(base.clone())
+        }
+        (_, Some(_)) => Some("HEAD~1..HEAD".to_string()),
+        _ => None,
     };
     if let Some(range) = range {
         let out = git(&wt.path, &["diff", "--numstat", &range]).or_else(|_| {

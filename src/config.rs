@@ -4,7 +4,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-use crate::timeutil::parse_hm;
+use crate::timeutil::{parse_hm, parse_tz};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -426,11 +426,24 @@ impl Config {
         }
         parse_hm(&self.night.start)?;
         parse_hm(&self.night.end)?;
+        // A typo in the timezone must be an error, never a silent UTC fallback.
+        parse_tz(&self.timezone)?;
         if self.scheduler.safety_buffer_minutes < 0 || self.scheduler.safety_buffer_minutes > 600 {
             bail!("scheduler.safety_buffer_minutes must be between 0 and 600");
         }
-        if self.scheduler.max_session_minutes <= 0 {
-            bail!("scheduler.max_session_minutes must be positive");
+        if self.scheduler.max_session_minutes <= 0 || self.scheduler.max_session_minutes > 1440 {
+            bail!("scheduler.max_session_minutes must be between 1 and 1440");
+        }
+        if !self.scheduler.recent_reset_window_hours.is_finite()
+            || !(0.0..=168.0).contains(&self.scheduler.recent_reset_window_hours)
+        {
+            bail!("scheduler.recent_reset_window_hours must be a finite number between 0 and 168");
+        }
+        match self.dashboard.bind.parse::<std::net::IpAddr>() {
+            Ok(addr) if addr.is_loopback() => {}
+            _ => bail!(
+                "dashboard.bind must be a loopback address (127.0.0.1 or ::1): the dashboard is local-only"
+            ),
         }
         for (name, rule) in self.policies_iter() {
             if !(0.0..=100.0).contains(&rule.weekly_reserve_percent) {

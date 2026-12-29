@@ -64,7 +64,15 @@ Gate order (first match explains the skip):
 | `window_too_short` | Planned end is not after the start |
 | `run` | All gates passed |
 
-`already_reset` always skips (the fresh quota round is protected).
+`already_reset` always skips (the fresh quota round is protected) — it is a hard protection,
+not a policy toggle.
+
+The two activity gates (`user_active`, `other_codex`) are evaluated from local state:
+macOS reads the HID idle time (active if idle < 120 s) and scans `libproc` for another `codex`
+process; Linux uses `xprintidle` when a display is present and `ps`. If a detector cannot
+answer, the run fails closed (treated as busy). The runner excludes its own agent child from the
+scan. `--assume-idle` (CLI) or `ActivitySnapshot` (tests) overrides both detectors for
+deterministic previews.
 
 ### Planned stop time
 
@@ -72,8 +80,7 @@ Gate order (first match explains the skip):
 
 - `window.end` (your wake time);
 - `now + max_session_minutes`;
-- the relevant expected reset minus `safety_buffer_minutes` (confirmed reset time, weekly reset);
-- an active official hint's `expires_at` minus the safety buffer;
+- **every** matched scenario's deadline minus `safety_buffer_minutes` — a confirmed reset time, the weekly reset, and an active official hint's `expires_at`; the earliest one wins even when another scenario was selected;
 - quotas and other hard stops, which are evaluated continuously by the guard (below).
 
 If the resulting end is not after the start, the night is skipped (`window_too_short`).

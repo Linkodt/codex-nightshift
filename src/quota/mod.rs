@@ -135,7 +135,7 @@ pub async fn fetch_quota(
             },
             Err(e) => QuotaFetch::failure("session-file", format!("{e:#}"), vec![]),
         },
-        "sleepytoken" => match sleepytoken::fetch_sleepytoken(qc, now) {
+        "sleepytoken" => match sleepytoken::fetch_sleepytoken(qc, now).await {
             Ok(s) => QuotaFetch {
                 snapshot: Some(s),
                 error: None,
@@ -185,7 +185,7 @@ pub async fn fetch_quota(
                     qc.sleepytoken_bin
                 ));
             } else {
-                match sleepytoken::fetch_sleepytoken(qc, now) {
+                match sleepytoken::fetch_sleepytoken(qc, now).await {
                     Ok(s) => {
                         return QuotaFetch {
                             snapshot: Some(s),

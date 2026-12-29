@@ -27,9 +27,9 @@ telemetry and no analytics endpoint.
 | SleepyToken's own calls | Only if you choose the SleepyToken executor | Handled by SleepyToken |
 
 The dashboard listens on `127.0.0.1:8787` by default and serves a self-contained page with no
-external scripts/CDNs. Do not bind `dashboard.bind` to a public interface unless you understand
-the consequences: the dashboard exposes quota, task, report and stop endpoints without
-authentication (they are designed for localhost).
+external scripts/CDNs. `dashboard.bind` is restricted to loopback addresses (`127.0.0.1` or `::1`);
+config validation rejects any other value because the dashboard exposes quota, task, report and
+stop endpoints without authentication (they are designed for localhost).
 
 `reset data` attribution required by the GPT Resets CC BY 4.0 license is included in CLI
 `--json` output, the plan text and the dashboard:

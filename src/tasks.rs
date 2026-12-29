@@ -276,26 +276,45 @@ impl TaskDb {
 
     /// Pick the next eligible task and mark it running.
     pub fn claim_next(&self, now: DateTime<Utc>, run_id: &str) -> Result<Option<Task>> {
-        let Some(mut t) = self.eligible()?.into_iter().next() else {
-            return Ok(None);
-        };
-        t.status = "running".into();
-        t.started_at = Some(now);
-        t.attempts += 1;
-        t.run_id = Some(run_id.to_string());
-        t.updated_at = now;
-        t.completed_at = None;
-        self.save(&t)?;
-        Ok(Some(t))
+        // Conditional claim: only the writer that actually flips the row from
+        // pending/scheduled to running owns the task. A concurrent claimer sees
+        // zero affected rows and moves on to the next candidate.
+        for mut t in self.eligible()? {
+            let changed = self.conn.execute(
+                "UPDATE tasks SET status='running', started_at=?2, attempts=attempts+1, run_id=?3, updated_at=?2, completed_at=NULL WHERE id=?1 AND status IN ('pending','scheduled')",
+                params![t.id, ts(&now), run_id],
+            )?;
+            if changed == 1 {
+                t.status = "running".into();
+                t.started_at = Some(now);
+                t.attempts += 1;
+                t.run_id = Some(run_id.to_string());
+                t.updated_at = now;
+                t.completed_at = None;
+                return Ok(Some(t));
+            }
+        }
+        Ok(None)
     }
 
-    /// Crash recovery: any task left `running` from a dead process goes back to
-    /// pending (never duplicated: claim_next is the only transition to running).
-    pub fn recover_stale_running(&self, now: DateTime<Utc>) -> Result<usize> {
-        let n = self.conn.execute(
-            "UPDATE tasks SET status='pending', updated_at=?1, run_id=NULL WHERE status='running'",
-            params![ts(&now)],
-        )?;
+    /// Crash recovery: any task left `running` from another (dead) process goes
+    /// back to pending. Rows owned by `current_run_id` are left alone so a
+    /// live run can never be reset by a concurrent recovery pass.
+    pub fn recover_stale_running(
+        &self,
+        now: DateTime<Utc>,
+        current_run_id: Option<&str>,
+    ) -> Result<usize> {
+        let n = match current_run_id {
+            Some(current) => self.conn.execute(
+                "UPDATE tasks SET status='pending', updated_at=?1, run_id=NULL WHERE status='running' AND (run_id IS NULL OR run_id != ?2)",
+                params![ts(&now), current],
+            )?,
+            None => self.conn.execute(
+                "UPDATE tasks SET status='pending', updated_at=?1, run_id=NULL WHERE status='running'",
+                params![ts(&now)],
+            )?,
+        };
         Ok(n)
     }
 
@@ -391,7 +410,7 @@ mod tests {
         let db = TaskDb::in_memory().unwrap();
         let t = task(&db, "A", 0);
         db.claim_next(Utc::now(), "run-1").unwrap().unwrap();
-        assert_eq!(db.recover_stale_running(Utc::now()).unwrap(), 1);
+        assert_eq!(db.recover_stale_running(Utc::now(), None).unwrap(), 1);
         assert_eq!(db.get(&t.id).unwrap().unwrap().status, "pending");
         assert_eq!(
             db.claim_next(Utc::now(), "run-2")
