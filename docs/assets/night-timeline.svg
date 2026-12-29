@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="NightShift night timeline: guarded work from 23:30 to 04:30, a 30 minute safety buffer, then the 05:00 weekly reset and protected fresh quota. The guard stops at the earliest trigger.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080e1c"/>
+      <stop offset="1" stop-color="#0f1c38"/>
+    </linearGradient>
+    <linearGradient id="workg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2f5098"/>
+      <stop offset="1" stop-color="#6f97f8"/>
+    </linearGradient>
+    <clipPath id="lane"><rect x="64" y="196" width="1072" height="58" rx="14"/></clipPath>
+  </defs>
+
+  <rect width="1200" height="600" rx="26" fill="url(#bg)"/>
+  <rect x="0.5" y="0.5" width="1199" height="599" rx="25.5" fill="none" stroke="#223356"/>
+
+  <text x="64" y="56" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12.5" letter-spacing="2.4" fill="#63e6c5">THE NIGHT, END TO END</text>
+  <text x="64" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="37" font-weight="700" fill="#f0f5ff">One night, guarded at every moment.</text>
+  <text x="64" y="139" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14.5" fill="#93a3c0">Fixture: a normal weekly-reset night with default settings · reserve 5% · stop 30 min before the 05:00 reset</text>
+
+  <text x="127" y="176" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12" fill="#7aa2ff">start · 23:30</text>
+  <text x="821" y="176" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="700" fill="#63e6c5">weekly reset · 05:00</text>
+
+  <rect x="64" y="196" width="1072" height="58" rx="14" fill="#0e1830"/>
+  <g clip-path="url(#lane)">
+    <rect x="64" y="196" width="64" height="58" fill="#101c35"/>
+    <rect x="127" y="196" width="631" height="58" fill="url(#workg)"/>
+    <rect x="757" y="196" width="64" height="58" fill="#f6c453"/>
+    <rect x="821" y="196" width="315" height="58" fill="#0f322e"/>
+  </g>
+  <rect x="64" y="196" width="1072" height="58" rx="14" fill="none" stroke="#2b3f66"/>
+
+  <text x="147" y="222" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="650" fill="#f0f5ff" letter-spacing="0.6">GUARDED WORK</text>
+  <text x="147" y="241" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#c0d1f2">23:30 → 04:30 · tasks run one at a time · worktree per task</text>
+  <text x="789" y="230" text-anchor="middle" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#241b04">30m</text>
+  <text x="841" y="222" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="650" fill="#7ff0d1" letter-spacing="0.6">FRESH QUOTA</text>
+  <text x="841" y="241" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#9bd9c8">new cycle · no new tasks — protected</text>
+
+  <g font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" fill="#64728f">
+    <text x="64" y="282">23:00</text>
+    <text x="190" y="282" text-anchor="middle">00:00</text>
+    <text x="316" y="282" text-anchor="middle">01:00</text>
+    <text x="442" y="282" text-anchor="middle">02:00</text>
+    <text x="568" y="282" text-anchor="middle">03:00</text>
+    <text x="694" y="282" text-anchor="middle">04:00</text>
+    <text x="821" y="282" text-anchor="middle">05:00</text>
+    <text x="947" y="282" text-anchor="middle">06:00</text>
+    <text x="1073" y="282" text-anchor="middle">07:00</text>
+    <text x="1136" y="282" text-anchor="end">07:30</text>
+  </g>
+  <g stroke="#334a76" stroke-width="1">
+    <path d="M127 262v7M190 262v7M316 262v7M442 262v7M568 262v7M694 262v7M757 262v7M821 262v7M947 262v7M1073 262v7M1136 262v7"/>
+  </g>
+  <path d="M821 182v14" stroke="#63e6c5" stroke-width="2"/>
+  <path d="M821 178l5 6 -5 6 -5 -6z" fill="#63e6c5"/>
+
+  <text x="64" y="352" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="650" fill="#eaf1ff">The guard checks every poll — the earliest trigger wins.</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <g>
+      <rect x="64" y="372" width="253" height="142" rx="14" fill="#101a2e" stroke="#233455"/>
+      <rect x="88" y="388" width="24" height="3" rx="1.5" fill="#7aa2ff"/>
+      <text x="88" y="414" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" letter-spacing="1.8" fill="#7aa2ff">TIME</text>
+      <text x="88" y="444" font-size="13.5" fill="#dfe9fc">wake time · max session</text>
+      <text x="88" y="468" font-size="13.5" fill="#dfe9fc">stop 30m before the reset</text>
+    </g>
+    <g>
+      <rect x="337" y="372" width="253" height="142" rx="14" fill="#101a2e" stroke="#233455"/>
+      <rect x="361" y="388" width="24" height="3" rx="1.5" fill="#f6c453"/>
+      <text x="361" y="414" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" letter-spacing="1.8" fill="#f6c453">QUOTA</text>
+      <text x="361" y="444" font-size="13.5" fill="#dfe9fc">weekly reserve reached</text>
+      <text x="361" y="468" font-size="13.5" fill="#dfe9fc">stale or unavailable quota</text>
+    </g>
+    <g>
+      <rect x="610" y="372" width="253" height="142" rx="14" fill="#101a2e" stroke="#233455"/>
+      <rect x="634" y="388" width="24" height="3" rx="1.5" fill="#63e6c5"/>
+      <text x="634" y="414" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" letter-spacing="1.8" fill="#63e6c5">SIGNAL</text>
+      <text x="634" y="444" font-size="13.5" fill="#dfe9fc">reset lands early · time changes</text>
+      <text x="634" y="468" font-size="13.5" fill="#dfe9fc">used% drops · new window</text>
+      <text x="634" y="492" font-size="13.5" fill="#dfe9fc">account or workspace changes</text>
+    </g>
+    <g>
+      <rect x="883" y="372" width="253" height="142" rx="14" fill="#101a2e" stroke="#233455"/>
+      <rect x="907" y="388" width="24" height="3" rx="1.5" fill="#f0a8c4"/>
+      <text x="907" y="414" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" letter-spacing="1.8" fill="#f0a8c4">YOU</text>
+      <text x="907" y="444" font-size="13.5" fill="#dfe9fc">nightshift stop · you are active</text>
+      <text x="907" y="468" font-size="13.5" fill="#dfe9fc">another Codex is running</text>
+    </g>
+  </g>
+
+  <text x="600" y="552" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14.5" fill="#b9c8e3">Earliest trigger → stop assigning → stop the agent → requeue → record the reason</text>
+  <text x="600" y="576" text-anchor="middle" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" fill="#63718d">every stop is written to the morning report</text>
+</svg>
